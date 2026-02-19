@@ -3638,17 +3638,53 @@ void plm_video_idct(int *block) {
 		} \
 	}
 
+#define PLM_PUT_PIXEL_ALPHA(RI, GI, BI, AI, Y_OFFSET, DEST_OFFSET) \
+	y = ((frame->y.data[y_index + Y_OFFSET]-16) * 76309) >> 16; \
+	dest[d_index + DEST_OFFSET + RI] = plm_clamp(y + r); \
+	dest[d_index + DEST_OFFSET + GI] = plm_clamp(y - g); \
+	dest[d_index + DEST_OFFSET + BI] = plm_clamp(y + b); \
+	dest[d_index + DEST_OFFSET + AI] = 255;
+
+#define PLM_DEFINE_FRAME_CONVERT_FUNCTION_ALPHA(NAME, BYTES_PER_PIXEL, RI, GI, BI, AI) \
+	void NAME(plm_frame_t *frame, uint8_t *dest, int stride) { \
+		int cols = frame->width >> 1; \
+		int rows = frame->height >> 1; \
+		int yw = frame->y.width; \
+		int cw = frame->cb.width; \
+		for (int row = 0; row < rows; row++) { \
+			int c_index = row * cw; \
+			int y_index = row * 2 * yw; \
+			int d_index = row * 2 * stride; \
+			for (int col = 0; col < cols; col++) { \
+				int y; \
+				int cr = frame->cr.data[c_index] - 128; \
+				int cb = frame->cb.data[c_index] - 128; \
+				int r = (cr * 104597) >> 16; \
+				int g = (cb * 25674 + cr * 53278) >> 16; \
+				int b = (cb * 132201) >> 16; \
+				PLM_PUT_PIXEL_ALPHA(RI, GI, BI, AI, 0,      0); \
+				PLM_PUT_PIXEL_ALPHA(RI, GI, BI, AI, 1,      BYTES_PER_PIXEL); \
+				PLM_PUT_PIXEL_ALPHA(RI, GI, BI, AI, yw,     stride); \
+				PLM_PUT_PIXEL_ALPHA(RI, GI, BI, AI, yw + 1, stride + BYTES_PER_PIXEL); \
+				c_index += 1; \
+				y_index += 2; \
+				d_index += 2 * BYTES_PER_PIXEL; \
+			} \
+		} \
+	}
+
 PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_rgb,  3, 0, 1, 2)
 PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_bgr,  3, 2, 1, 0)
-PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_rgba, 4, 0, 1, 2)
-PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_bgra, 4, 2, 1, 0)
-PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_argb, 4, 1, 2, 3)
-PLM_DEFINE_FRAME_CONVERT_FUNCTION(plm_frame_to_abgr, 4, 3, 2, 1)
+PLM_DEFINE_FRAME_CONVERT_FUNCTION_ALPHA(plm_frame_to_rgba, 4, 0, 1, 2, 3)
+PLM_DEFINE_FRAME_CONVERT_FUNCTION_ALPHA(plm_frame_to_bgra, 4, 2, 1, 0, 3)
+PLM_DEFINE_FRAME_CONVERT_FUNCTION_ALPHA(plm_frame_to_argb, 4, 1, 2, 3, 0)
+PLM_DEFINE_FRAME_CONVERT_FUNCTION_ALPHA(plm_frame_to_abgr, 4, 3, 2, 1, 0)
 
 
 #undef PLM_PUT_PIXEL
 #undef PLM_DEFINE_FRAME_CONVERT_FUNCTION
-
+#undef PLM_PUT_PIXEL_ALPHA
+#undef PLM_DEFINE_FRAME_CONVERT_FUNCTION_ALPHA
 
 
 // -----------------------------------------------------------------------------
